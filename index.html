@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Cortex — Reinforcement Learning</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#88ccee}
+#container{width:100%;height:100vh}canvas{display:block}
+#info{position:absolute;top:12px;left:12px;z-index:10;padding:12px 16px;color:#fff;background:rgba(0,0,0,.75);border-radius:8px;line-height:1.6;pointer-events:none;font-size:12px}
+#status{position:absolute;bottom:15px;left:15px;z-index:10;padding:9px 13px;color:#fff;background:rgba(0,0,0,.8);border-radius:6px;pointer-events:none;font-size:12px;max-width:55%}
+#rl-panel{position:absolute;top:12px;right:12px;width:310px;max-height:94vh;overflow-y:auto;z-index:20;color:#eaf6ff;background:rgba(5,18,32,.94);border:1px solid #3983aa;border-radius:10px;padding:13px;box-shadow:0 5px 25px #0005;font-size:12px}
+#rl-panel h3{margin:0 0 10px;color:#67d5ff;font-size:16px}
+.rl-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+#rl-panel button{border:1px solid #438bb0;background:#123b57;color:#fff;padding:9px 6px;border-radius:6px;cursor:pointer;font-weight:bold}
+#rl-panel button:hover{background:#17658e}
+#rl-panel button.active{background:#087eae}
+.rl-stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #ffffff19}
+#rl-panel label{display:block;margin-top:9px;color:#b9d9eb}
+#rl-panel input{width:100%;margin-top:5px;padding:7px;background:#102a40;color:#fff;border:1px solid #367da2;border-radius:5px}
+#rl-panel small{display:block;color:#9bb9cb;line-height:1.5;margin-top:8px}
+#progress-track{height:7px;background:#253b4c;border-radius:10px;margin-top:9px;overflow:hidden}
+#progress{height:100%;width:0%;background:#45d49b;transition:width .15s}
+@media(max-width:700px){#rl-panel{width:220px;top:auto;bottom:55px;right:8px;padding:9px}#info{max-width:190px}}
+#loader-overlay{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at center,#0a1e33 0%,#03080f 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#d8eaf7;font-family:Arial,sans-serif;transition:opacity .4s ease}
+#loader-overlay.hidden{opacity:0;pointer-events:none}
+.loader-title{font-size:28px;font-weight:bold;color:#67d5ff;margin-bottom:4px;letter-spacing:1px}
+.loader-subtitle{font-size:13px;color:#8fb8d0;margin-bottom:28px}
+.loader-overall-track{width:min(520px,80vw);height:12px;background:#17293c;border-radius:8px;overflow:hidden;margin-bottom:8px;border:1px solid #2e4a63}
+.loader-overall-bar{height:100%;width:0%;background:linear-gradient(90deg,#2f9bff,#45d49b);transition:width .25s ease}
+.loader-overall-pct{font-size:12px;color:#8fb8d0;margin-bottom:24px}
+.loader-rows{width:min(520px,80vw);display:flex;flex-direction:column;gap:10px}
+.loader-row{display:grid;grid-template-columns:140px 1fr 100px;gap:10px;align-items:center;font-size:13px}
+.loader-row .name{color:#c7dbe9;font-weight:bold}
+.loader-row .track{height:6px;background:#17293c;border-radius:4px;overflow:hidden}
+.loader-row .bar{height:100%;width:0%;background:#45d49b;transition:width .2s ease}
+.loader-row.failed .bar{background:#ff6b6b}
+.loader-row .status{font-size:11px;color:#7ea2ba;text-align:right}
+.loader-row.failed .status{color:#ff8080}
+.loader-row.done .status{color:#45d49b}
+#loader-enter-btn{margin-top:34px;padding:12px 40px;background:#0fa4d6;color:#fff;border:1px solid #438bb0;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;opacity:0;transform:translateY(6px);transition:all .3s ease;pointer-events:none}
+#loader-enter-btn.ready{opacity:1;transform:translateY(0);pointer-events:auto}
+#loader-enter-btn:hover{background:#0fbfef}
+.loader-hint{margin-top:14px;font-size:11px;color:#557185;text-align:center;max-width:520px;line-height:1.5}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+
+<div id="loader-overlay">
+  <div class="loader-title">PERSONAL CORTEX</div>
+  <div class="loader-subtitle">Loading arena — world → soldier → hulk → fighters…</div>
+  <div class="loader-overall-track"><div class="loader-overall-bar" id="loader-overall-bar"></div></div>
+  <div class="loader-overall-pct" id="loader-overall-pct">0%</div>
+  <div class="loader-rows" id="loader-rows"></div>
+  <button id="loader-enter-btn">Enter World</button>
+  <div class="loader-hint">The world uses the remote collision GLB when available, otherwise a local fallback arena. Soldier and Hulk load before entry; the spider fighters stream in afterwards. GLBs are cached in IndexedDB.</div>
+</div>
+
+<div id="info">
+<strong>PERSONAL CORTEX — 3D WORLD</strong><br>
+Click game to capture mouse<br>
+WASD / Arrows — Move | SHIFT — Run | SPACE — Jump<br>
+Mouse — Look | Hold left mouse — Throw ball<br>
+<strong>P — Portfolio</strong> | W / E / R — Transform<br>
+Q — World / Local | X / Y / Z — Axes<br>
+Mouse wheel — Portfolio zoom
+</div>
+<div id="container"></div>
+<div id="status">Loading 3D world...</div>
+
+<div id="rl-panel">
+<h3>🧠 Reinforcement Learning</h3>
+<div class="rl-stat"><span>Agent mode</span><strong id="rl-mode">MANUAL</strong></div>
+<div class="rl-stat"><span>Episode</span><strong id="rl-episode">0</strong></div>
+<div class="rl-stat"><span>Total steps</span><strong id="rl-steps">0</strong></div>
+<div class="rl-stat"><span>Last reward</span><strong id="rl-reward">0</strong></div>
+<div class="rl-stat"><span>Goal distance</span><strong id="rl-distance">--</strong></div>
+<div class="rl-stat"><span>Nav Q-States</span><strong id="rl-states">0</strong></div>
+<div class="rl-stat"><span>Successes</span><strong id="rl-success">0</strong></div>
+<div class="rl-stat"><span>Nav ε</span><strong id="rl-epsilon">35%</strong></div>
+<div class="rl-stat"><span>Combat</span><strong id="rl-combat">IDLE</strong></div>
+<div class="rl-stat"><span>Hulk action</span><strong id="hulk-action-ui">—</strong></div>
+<div class="rl-stat"><span>HP (Soldier / Nearest)</span><strong id="hp-ui">100 / 100</strong></div>
+<div class="rl-stat"><span>Fighters alive</span><strong id="arena-alive-ui">4 / 4</strong></div>
+<div class="rl-stat"><span>Combat Q-States</span><strong id="arena-q-ui">0</strong></div>
+<div class="rl-stat"><span>Models loaded</span><strong id="models-loaded-ui">0 / 6</strong></div>
+<div id="model-stream-status" style="margin-top:7px;color:#9bb9cb;font-size:11px;line-height:1.4;">Preparing character models…</div>
+<div id="model-stream-track" style="height:5px;background:#253b4c;border-radius:8px;margin-top:5px;overflow:hidden;"><div id="model-stream-progress" style="height:100%;width:0%;background:#45d49b;transition:width .15s;"></div></div>
+<div id="progress-track"><div id="progress"></div></div>
+<div class="rl-buttons">
+<button id="train-btn">▶ Train</button>
+<button id="auto-btn">🤖 Autopilot</button>
+<button id="manual-btn" class="active">Manual</button>
+<button id="stop-btn">■ Stop</button>
+<button id="save-btn">Save brains</button>
+<button id="load-btn">Load brains</button>
+<button id="reset-btn">Reset brains</button>
+<button id="goal-btn">Summon fighters</button>
+<button id="find-hulk-btn" style="grid-column:span 2;background:#1d6b38;border-color:#45d49b;">👁️ Face nearest fighter</button>
+</div>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input id="continuous-learn-toggle" type="checkbox" checked style="width:auto;margin:0;"><span>Continuous combat learning</span></label>
+<label>Training episodes <input id="episodes-input" type="number" min="1" max="10000" value="100"></label>
+<small>Navigation Q-learning (10 actions) + independent per-fighter combat Q-learning (5 abstract actions, 90 states). IndexedDB caches GLBs — reloads in ~1s.</small>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import Stats from 'three/addons/libs/stats.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { Octree } from 'three/addons/math/Octree.js';
+import { OctreeHelper } from 'three/addons/helpers/OctreeHelper.js';
+import { Capsule } from 'three/addons/math/Capsule.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+/* ========== SCENE ========== */
+const container = document.getElementById('container');
+const status = document.getElementById('status');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x88ccee);
+scene.fog = new THREE.Fog(0x88ccee, 0, 65);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .1, 1000);
+camera.position.set(0,2,5);
+scene.add(new THREE.HemisphereLight(0x8dc1de, 0x00668d, 1.5));
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(-5,25,-1);
+dirLight.castShadow = true;
+Object.assign(dirLight.shadow.camera,{near:.01,far:500,right:30,left:-30,top:30,bottom:-30});
+dirLight.shadow.mapSize.set(1024,1024);
+dirLight.shadow.radius = 4;
+dirLight.shadow.bias = -.00006;
+scene.add(dirLight);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+container.appendChild(renderer.domElement);
+const stats = new Stats();
+stats.domElement.style.cssText = 'position:absolute;top:0;left:0;';
+container.appendChild(stats.domElement);
+
+/* ========== STATE ========== */
+const GRAVITY=30, NUM_SPHERES=100, SPHERE_RADIUS=.2, STEPS=5, JUMP_SPEED=15;
+const worldOctree = new Octree();
+let worldLoaded = false;
+const playerCollider = new Capsule(new THREE.Vector3(0,.35,0), new THREE.Vector3(0,1,0), .35);
+const playerVelocity = new THREE.Vector3();
+const playerDirection = new THREE.Vector3();
+let playerOnFloor = false, cameraYaw = 0, cameraPitch = .12, mouseTime = 0;
+const keyStates = {};
+
+/* ========== LOADER SYSTEM ========== */
+const characterLoader = new GLTFLoader();
+const draco = new DRACOLoader();
+draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/');
+characterLoader.setDRACOLoader(draco);
+
+const GLB_DB='cortex-glb-v2', GLB_STORE='files';
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(GLB_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(GLB_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(k){try{const db=await idbOpen();return await new Promise((res,rej)=>{const q=db.transaction(GLB_STORE,'readonly').objectStore(GLB_STORE).get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}catch{return null;}}
+async function idbPut(k,v){try{const db=await idbOpen();return await new Promise((res,rej)=>{const t=db.transaction(GLB_STORE,'readwrite');t.objectStore(GLB_STORE).put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}catch(e){console.warn('idbPut',e);}}
+async function idbClear(){try{const db=await idbOpen();return await new Promise((res,rej)=>{const t=db.transaction(GLB_STORE,'readwrite');t.objectStore(GLB_STORE).clear();t.oncomplete=res;t.onerror=()=>rej(t.error);});}catch{}}
+
+const LoaderUI = {
+  rows:{}, weights:{},
+  init(models){
+    const c = document.getElementById('loader-rows');
+    c.innerHTML=''; this.rows={}; this.weights={};
+    models.forEach(m=>{
+      const row = document.createElement('div');
+      row.className='loader-row';
+      row.innerHTML = `<span class="name">${m.name}</span><div class="track"><div class="bar"></div></div><span class="status">waiting</span>`;
+      c.appendChild(row);
+      this.rows[m.name] = { rowEl:row, barEl:row.querySelector('.bar'), statusEl:row.querySelector('.status'), percent:0, status:'waiting' };
+      this.weights[m.name] = m.weight || 1;
+    });
+    this.updateOverall();
+  },
+  set(name, percent, status, errMsg){
+    const r = this.rows[name]; if(!r) return;
+    if (percent !== undefined) r.percent = Math.max(0, Math.min(1, percent));
+    if (status) r.status = status;
+    if (r.barEl) r.barEl.style.width = (r.percent*100).toFixed(1) + '%';
+    let label;
+    switch (r.status){
+      case 'done':    label = 'done ✓'; break;
+      case 'failed':  label = (errMsg||'failed').slice(0,22); break;
+      case 'loading': label = Math.round(r.percent*100) + '%'; break;
+      default:        label = 'waiting';
+    }
+    if (r.statusEl){
+      r.statusEl.textContent = label;
+      r.statusEl.title = errMsg || '';
+    }
+    if (r.rowEl){
+      r.rowEl.classList.toggle('done', r.status==='done');
+      r.rowEl.classList.toggle('failed', r.status==='failed');
+    }
+    this.updateOverall();
+    const streamText = document.getElementById('model-stream-status');
+    const streamBar = document.getElementById('model-stream-progress');
+    if (streamText && (r.status === 'loading' || r.status === 'failed')){
+      streamText.textContent = r.status === 'loading'
+        ? `Loading ${name}: ${Math.round(r.percent*100)}%`
+        : `${name} failed: ${errMsg || 'see browser console'}`;
+    } else if (streamText && r.status === 'done'){
+      streamText.textContent = `${name} loaded.`;
+    }
+    if (streamBar){
+      let total=0, value=0;
+      for (const n in this.rows){
+        const w=this.weights[n]||1, q=this.rows[n];
+        total+=w;
+        value+=w*((q.status==='done'||q.status==='failed')?1:q.percent);
+      }
+      streamBar.style.width = (total ? value/total*100 : 0).toFixed(1)+'%';
+    }
+  },
+  updateOverall(){
+    let total=0, done=0;
+    for (const n in this.rows){
+      const w = this.weights[n], r = this.rows[n];
+      total += w;
+      if (r.status==='done'||r.status==='failed') done += w;
+      else done += w * r.percent;
+    }
+    const pct = total > 0 ? (done/total)*100 : 0;
+    // The loader overlay is hidden after entry, but background loads keep running.
+    const bar = document.getElementById('loader-overall-bar');
+    const label = document.getElementById('loader-overall-pct');
+    if (bar) bar.style.width = pct.toFixed(1) + '%';
+    if (label) label.textContent = Math.round(pct) + '%';
+  },
+  /* ═══ CHANGED: gate Enter on World + Soldier + Hulk ═══ */
+  enableEnter(){
+    const required = ['Collision World', 'Soldier', 'Hulk'];
+    const states = required.map(n => this.rows[n]?.status || 'waiting');
+    const allResolved = states.every(s => s === 'done' || s === 'failed');
+    if (!allResolved) return;
+
+    const btn = document.getElementById('loader-enter-btn');
+    if (btn.classList.contains('ready')) return;
+    btn.classList.add('ready');
+
+    const failed = required.filter((n,i) => states[i] === 'failed');
+    btn.textContent = failed.length === 0
+      ? 'Enter World'
+      : `Enter World (${failed.join(', ')} failed)`;
+    btn.onclick = () => this.hide();
+  },
+  hide(){
+    const o = document.getElementById('loader-overlay');
+    if (o) o.classList.add('hidden');
+    // Do not remove loader nodes: remaining character GLBs continue loading
+    // and LoaderUI progress callbacks still use these nodes.
+  }
+};
+
+function isGlbMagic(buf){
+  if (!buf || buf.byteLength < 12) return false;
+  return new DataView(buf).getUint32(0, true) === 0x46546C67;
+}
+
+async function fetchGlbBuffer(url, onProgress){
+  // Cache is an optimization only: an IndexedDB failure must never block networking.
+  const cached = await idbGet(url);
+  if (cached && isGlbMagic(cached)){
+    if (onProgress) onProgress(1);
+    return cached.slice ? cached.slice(0) : cached;
+  }
+
+  const ctrl = new AbortController();
+  let lastProgressAt = Date.now();
+  const watchdog = setInterval(() => {
+    if (Date.now() - lastProgressAt > 30000) ctrl.abort('Download stalled');
+  }, 3000);
+  try {
+    let res;
+    try {
+      res = await fetch(url, {
+        signal: ctrl.signal,
+        mode: 'cors',
+        credentials: 'omit',
+        redirect: 'follow'
+      });
+    } catch (e) {
+      throw new Error(`Network/CORS failure for ${url}: ${e?.message || e}`);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} at ${url}`);
+
+    let buffer;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const total = Number(res.headers.get('content-length')) || 0;
+      const reader = res.body.getReader();
+      const chunks = []; let received = 0;
+      while (true){
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); received += value.byteLength;
+        lastProgressAt = Date.now();
+        if (total && onProgress) onProgress(Math.min(1, received / total));
+      }
+      const out = new Uint8Array(received); let off = 0;
+      for (const chunk of chunks){ out.set(chunk, off); off += chunk.byteLength; }
+      buffer = out.buffer;
+    } else {
+      buffer = await res.arrayBuffer();
+      if (onProgress) onProgress(1);
+    }
+
+    if (buffer.byteLength < 1000) throw new Error(`GLB response too small (${buffer.byteLength} bytes) from ${url}`);
+    if (!isGlbMagic(buffer)) throw new Error(`Response is not a GLB file: ${url}`);
+    // Do not make the successful download depend on IndexedDB write completion.
+    void idbPut(url, buffer.slice(0));
+    console.log('[cache]', url.split('/').pop(), (buffer.byteLength/1e6).toFixed(2), 'MB');
+    return buffer;
+  } finally {
+    clearInterval(watchdog);
+  }
+}
+
+async function loadGlb(candidates, label){
+  let lastErr = null;
+  for (let i = 0; i < candidates.length; i++){
+    const url = candidates[i];
+    try {
+      LoaderUI.set(label, 0, 'loading');
+      const buf = await fetchGlbBuffer(url, p => LoaderUI.set(label, p*0.92, 'loading'));
+      LoaderUI.set(label, 0.95, 'loading');
+      const gltf = await new Promise((res,rej) => characterLoader.parse(buf, '', res, rej));
+      LoaderUI.set(label, 1, 'done');
+      return gltf;
+    } catch (err){
+      lastErr = err;
+      console.warn(`[${label}] ${url.split('/').pop()} → ${err.message}`);
+      LoaderUI.set(label, 0, 'loading');
+    }
+  }
+  LoaderUI.set(label, 1, 'failed', lastErr?.message || 'all sources failed');
+  throw lastErr || new Error('all failed');
+}
+
+LoaderUI.init([
+  { name:'Collision World', weight:0.5 },
+  { name:'Soldier', weight:1.0 },
+  { name:'Hulk', weight:3.0 },
+  { name:'Ghost-Spider', weight:2.0 },
+  { name:'Spider-Gwen', weight:2.0 },
+  { name:'Spider-Man (Homemade)', weight:2.0 }
+]);
+
+/* ========== SPHERES ========== */
+const sphereGeo = new THREE.IcosahedronGeometry(SPHERE_RADIUS, 5);
+const sphereMat = new THREE.MeshLambertMaterial({ color:0xdede8d });
+const spheres = [];
+let sphereIdx = 0;
+for (let i = 0; i < NUM_SPHERES; i++){
+  const m = new THREE.Mesh(sphereGeo, sphereMat);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  spheres.push({ mesh:m, collider:new THREE.Sphere(new THREE.Vector3(0,-100,0), SPHERE_RADIUS), velocity:new THREE.Vector3() });
+}
+
+/* ========== FIGHTERS ========== */
+const FIGHTERS_DEF = [
+  { id:'hulk', name:'Hulk',
+    url:'https://cdn.jsdelivr.net/gh/engineer-e/engineer-e@main/bio/3dmodel/hulk_brand_new_day_-_marvel_future_fight.glb',
+    fallbackUrls:[
+      'https://media.githubusercontent.com/media/engineer-e/engineer-e/main/bio/3dmodel/hulk_brand_new_day_-_marvel_future_fight.glb',
+      'https://raw.githubusercontent.com/engineer-e/engineer-e/main/bio/3dmodel/hulk_brand_new_day_-_marvel_future_fight.glb'
+    ],
+    color:0x39ff88, targetHeight:2.45, maxHP:140, spawnOffset:new THREE.Vector3(0,0,-7) },
+  { id:'ghost_spider', name:'Ghost-Spider',
+    url:'https://cdn.jsdelivr.net/gh/engineer-e/engineer-e@main/bio/3dmodel/ghost-spider_-_marvel_strike_force.glb',
+    fallbackUrls:[
+      'https://media.githubusercontent.com/media/engineer-e/engineer-e/main/bio/3dmodel/ghost-spider_-_marvel_strike_force.glb',
+      'https://raw.githubusercontent.com/engineer-e/engineer-e/main/bio/3dmodel/ghost-spider_-_marvel_strike_force.glb'
+    ],
+    color:0xff66d9, targetHeight:1.85, maxHP:100, spawnOffset:new THREE.Vector3(-4.5,0,-6.5) },
+  { id:'spider_gwen', name:'Spider-Gwen',
+    url:'https://cdn.jsdelivr.net/gh/engineer-e/engineer-e@main/bio/3dmodel/spider-gwen_-_across_the_spider-verse.glb',
+    fallbackUrls:[
+      'https://media.githubusercontent.com/media/engineer-e/engineer-e/main/bio/3dmodel/spider-gwen_-_across_the_spider-verse.glb',
+      'https://raw.githubusercontent.com/engineer-e/engineer-e/main/bio/3dmodel/spider-gwen_-_across_the_spider-verse.glb'
+    ],
+    color:0x66e0ff, targetHeight:1.85, maxHP:100, spawnOffset:new THREE.Vector3(-5.0,0,-10.5) },
+  { id:'spider_homemade', name:'Spider-Man (Homemade)',
+    url:'https://cdn.jsdelivr.net/gh/engineer-e/engineer-e@main/bio/3dmodel/spider-man_-_homemade_suit_homecoming.glb',
+    fallbackUrls:[
+      'https://media.githubusercontent.com/media/engineer-e/engineer-e/main/bio/3dmodel/spider-man_-_homemade_suit_homecoming.glb',
+      'https://raw.githubusercontent.com/engineer-e/engineer-e/main/bio/3dmodel/spider-man_-_homemade_suit_homecoming.glb'
+    ],
+    color:0xff4444, targetHeight:1.85, maxHP:100, spawnOffset:new THREE.Vector3(5.0,0,-8.5) }
+];
+
+const characterRoot = new THREE.Group();
+scene.add(characterRoot);
+let soldier=null, soldierMixer=null, soldierLoaded=false, activeSoldierAction=null;
+let SOLDIER_MODEL_HEIGHT = 1.85; // Replaced by measured Soldier GLB height after it loads.
+const soldierActions = {};
+const fighters = [];
+
+function buildProxy(color, height){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness:.35, metalness:.25 });
+  const trim = new THREE.MeshStandardMaterial({ color:0x111827, roughness:.5, metalness:.4 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.24, Math.max(.45, height*.35), 6, 12), mat);
+  torso.position.y = height*.58; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 16), mat);
+  head.position.y = height*.88; head.castShadow = true; g.add(head);
+  const la = new THREE.Mesh(new THREE.BoxGeometry(.12, height*.34, .12), trim);
+  la.position.set(-.34, height*.62, 0); la.castShadow = true; g.add(la);
+  const ra = new THREE.Mesh(new THREE.BoxGeometry(.12, height*.34, .12), trim);
+  ra.position.set(.34, height*.62, 0); ra.castShadow = true; g.add(ra);
+  const ll = new THREE.Mesh(new THREE.BoxGeometry(.14, height*.38, .14), mat);
+  ll.position.set(-.14, height*.19, 0); ll.castShadow = true; g.add(ll);
+  const rl = new THREE.Mesh(new THREE.BoxGeometry(.14, height*.38, .14), mat);
+  rl.position.set(.14, height*.19, 0); rl.castShadow = true; g.add(rl);
+  g.userData = { la, ra, ll, rl };
+  return g;
+}
+
+/* ========== COMBAT RL ========== */
+const COMBAT_ACTIONS = ['APPROACH','LIGHT_ATTACK','HEAVY_ATTACK','RETREAT','WAIT'];
+const N_COMBAT_ACTIONS = 5;
+const COMBAT_PARAMS = {
+  APPROACH:     { moveSpeed: 3.0,  damage: 0,  attackRange: 0,   cooldown: 0    },
+  LIGHT_ATTACK: { moveSpeed: 0.5,  damage: 10, attackRange: 2.6, cooldown: 0.55 },
+  HEAVY_ATTACK: { moveSpeed: 0,    damage: 20, attackRange: 3.6, cooldown: 1.1  },
+  RETREAT:      { moveSpeed: -2.5, damage: 0,  attackRange: 0,   cooldown: 0    },
+  WAIT:         { moveSpeed: 0,    damage: 0,  attackRange: 0,   cooldown: 0    }
+};
+const FIGHTER_RL = { gamma:0.95, alpha:0.18, epsilonStart:0.5, epsilonMin:0.05, epsilonDecay:0.9995 };
+
+// Stable body colliders are independent of animated bones and root-motion clips.
+const FIGHTER_COLLISION = {
+  iterations: 4,
+  skin: 0.025,
+  preferredGap: 0.12,
+  maxCorrectionPerPass: 0.35
+};
+const _fighterNormal = new THREE.Vector3();
+function fighterRadiusForHeight(h){ return THREE.MathUtils.clamp(h * 0.185, 0.30, 0.48); }
+function refreshFighterCollider(f){
+  if (!f.collider) return;
+  const p = f.root.position;
+  f.collider.start.set(p.x, p.y + f.colliderRadius, p.z);
+  f.collider.end.set(p.x, p.y + Math.max(f.colliderRadius, f.collisionHeight - f.colliderRadius), p.z);
+}
+function fighterVerticalOverlap(a, b){
+  const a0=a.root.position.y, a1=a0+a.collisionHeight;
+  const b0=b.root.position.y, b1=b0+b.collisionHeight;
+  return a0 < b1 - 0.02 && b0 < a1 - 0.02;
+}
+function resolveFighterWorldCollision(f){
+  if (!worldLoaded || !f.collider || !f.alive) return;
+  refreshFighterCollider(f);
+  const hit = worldOctree.capsuleIntersect(f.collider);
+  if (!hit) return;
+  if (hit.depth > 1e-7){
+    const correction = Math.min(hit.depth, 0.5);
+    f.root.position.addScaledVector(hit.normal, correction);
+    refreshFighterCollider(f);
+  }
+}
+function resolveFighterPlayerCollision(f){
+  if (!f.alive || !fighterVerticalOverlapPlayer(f)) return;
+  const p = playerCollider.end;
+  const dx=f.root.position.x-p.x, dz=f.root.position.z-p.z;
+  const minDist=f.colliderRadius+playerCollider.radius+FIGHTER_COLLISION.skin;
+  const d2=dx*dx+dz*dz;
+  if (d2 >= minDist*minDist) return;
+  const d=Math.sqrt(Math.max(d2,1e-10));
+  const nx=d>1e-5?dx/d:((f.id.charCodeAt(0)%2)?1:-1), nz=d>1e-5?dz/d:0;
+  const push=minDist-d;
+  f.root.position.x += nx*push*0.72;
+  f.root.position.z += nz*push*0.72;
+  playerCollider.translate(_fighterNormal.set(-nx,0,-nz).multiplyScalar(push*0.28));
+  const inward=playerVelocity.x*(-nx)+playerVelocity.z*(-nz);
+  if (inward>0){ playerVelocity.x += nx*inward; playerVelocity.z += nz*inward; }
+  refreshFighterCollider(f);
+}
+function fighterVerticalOverlapPlayer(f){
+  const fighterBottom=f.root.position.y, fighterTop=fighterBottom+f.collisionHeight;
+  const playerBottom=playerCollider.start.y-playerCollider.radius;
+  const playerTop=playerCollider.end.y+playerCollider.radius;
+  return fighterBottom < playerTop-0.02 && playerBottom < fighterTop-0.02;
+}
+function resolveFighterCollisions(){
+  const active=fighters.filter(f=>f.alive && f.collider);
+  for (let pass=0; pass<FIGHTER_COLLISION.iterations; pass++){
+    for (let i=0;i<active.length;i++){
+      const a=active[i];
+      for (let j=i+1;j<active.length;j++){
+        const b=active[j];
+        if (!fighterVerticalOverlap(a,b)) continue;
+        let dx=a.root.position.x-b.root.position.x;
+        let dz=a.root.position.z-b.root.position.z;
+        const minDist=a.colliderRadius+b.colliderRadius+FIGHTER_COLLISION.skin;
+        const d2=dx*dx+dz*dz;
+        if (d2 >= minDist*minDist) continue;
+        let d=Math.sqrt(Math.max(d2,1e-10));
+        if (d<1e-5){ const sign=((i+j)%2)?1:-1; dx=sign; dz=0; d=1; }
+        const nx=dx/d, nz=dz/d;
+        const penetration=Math.min(minDist-d,FIGHTER_COLLISION.maxCorrectionPerPass);
+        // Equal masses: symmetric correction prevents one model being pushed through another.
+        const correction=penetration*0.5;
+        a.root.position.x += nx*correction; a.root.position.z += nz*correction;
+        b.root.position.x -= nx*correction; b.root.position.z -= nz*correction;
+      }
+    }
+    for (const f of active){ resolveFighterWorldCollision(f); resolveFighterPlayerCollision(f); }
+  }
+  for (const f of active){ refreshFighterCollider(f); }
+}
+
+
+function classifyClip(name){
+  const low = name.toLowerCase();
+  if (/die|death|defeat/.test(low))                     return { bucket:'death',  category:null };
+  if (/hit|stun|hurt|knock/.test(low))                  return { bucket:'hit',    category:null };
+  if (/idle|idel|wait|pose|collection|breath/.test(low))return { bucket:'wait',   category:'WAIT' };
+  if (/walk|run|move|dash|swing|jump|charge/.test(low)) return { bucket:'approach', category:'APPROACH' };
+  if (/skill|ult|heavy|smash|thunder|mega|ground|roar|leap|special/.test(low))
+    return { bucket:'heavy', category:'HEAVY_ATTACK' };
+  return { bucket:'light', category:'LIGHT_ATTACK' };
+}
+
+function attachClips(fighter, anims){
+  fighter.clips = { approach:[], light:[], heavy:[], wait:[], death:null, hit:null };
+  fighter.actions = {};
+  anims.forEach((clip, i) => {
+    fighter.actions[clip.name] = fighter.mixer.clipAction(clip);
+    const info = classifyClip(clip.name);
+    if (info.bucket === 'death' && !fighter.clips.death)   fighter.clips.death = clip.name;
+    else if (info.bucket === 'hit' && !fighter.clips.hit)  fighter.clips.hit   = clip.name;
+    else if (fighter.clips[info.bucket])                    fighter.clips[info.bucket].push(clip.name);
+  });
+  if (!fighter.clips.wait.length && anims.length) fighter.clips.wait.push(anims[0].name);
+  if (!fighter.clips.approach.length) fighter.clips.approach = fighter.clips.wait.slice();
+  if (!fighter.clips.light.length)    fighter.clips.light    = fighter.clips.wait.slice();
+  if (!fighter.clips.heavy.length)    fighter.clips.heavy    = fighter.clips.light.slice();
+}
+
+function pickClip(fighter, category){
+  const arr = fighter.clips[category === 'APPROACH' ? 'approach'
+             : category === 'LIGHT_ATTACK' ? 'light'
+             : category === 'HEAVY_ATTACK' ? 'heavy'
+             : 'wait'];
+  if (!arr || !arr.length) return null;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function playClip(fighter, name, loop = true){
+  if (!fighter.mixer || !name) return;
+  const action = fighter.actions[name]; if (!action) return;
+  if (fighter.activeAction === action && action.isRunning()) return;
+  action.reset(); action.enabled = true;
+  action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+  action.clampWhenFinished = !loop;
+  action.setEffectiveTimeScale(1); action.setEffectiveWeight(1);
+  if (fighter.activeAction && fighter.activeAction !== action) fighter.activeAction.crossFadeTo(action, 0.18, false);
+  action.play();
+  fighter.activeAction = action;
+}
+
+function encodeState(distBin, selfHpBin, targetHpBin, typeBit){
+  return distBin * 18 + selfHpBin * 6 + targetHpBin * 2 + typeBit;
+}
+
+function fighterState(fighter, target, targetType){
+  const targetPos = target.root?.position || target.position;
+  const dist = Math.hypot(targetPos.x - fighter.root.position.x, targetPos.z - fighter.root.position.z);
+  const distBin = dist < 1.5 ? 0 : dist < 3.0 ? 1 : dist < 5.0 ? 2 : dist < 8.0 ? 3 : 4;
+  const selfHpBin = fighter.hp > fighter.maxHP * 0.66 ? 2 : fighter.hp > fighter.maxHP * 0.33 ? 1 : 0;
+  const tHp = targetType === 'soldier' ? RL.soldierHP : target.hp;
+  const tMaxHp = targetType === 'soldier' ? 100 : target.maxHP;
+  const targetHpBin = tHp > tMaxHp * 0.66 ? 2 : tHp > tMaxHp * 0.33 ? 1 : 0;
+  const typeBit = targetType === 'soldier' ? 0 : 1;
+  return encodeState(distBin, selfHpBin, targetHpBin, typeBit);
+}
+
+function chooseAction(fighter, state, explore){
+  const key = 's' + state;
+  if (!fighter.qTable[key]) fighter.qTable[key] = new Array(N_COMBAT_ACTIONS).fill(0);
+  if (explore && Math.random() < fighter.epsilon) return Math.floor(Math.random() * N_COMBAT_ACTIONS);
+  const q = fighter.qTable[key];
+  let best = 0, bestV = -Infinity;
+  for (let i = 0; i < q.length; i++) if (q[i] > bestV){ bestV = q[i]; best = i; }
+  return best;
+}
+
+function updateQ(fighter, state, actionIdx, reward, nextState, terminal){
+  const key = 's' + state, nextKey = 's' + nextState;
+  if (!fighter.qTable[key]) fighter.qTable[key] = new Array(N_COMBAT_ACTIONS).fill(0);
+  if (!fighter.qTable[nextKey]) fighter.qTable[nextKey] = new Array(N_COMBAT_ACTIONS).fill(0);
+  const q = fighter.qTable[key];
+  const qNext = fighter.qTable[nextKey];
+  const nextMax = terminal ? 0 : Math.max(...qNext);
+  q[actionIdx] += FIGHTER_RL.alpha * (reward + FIGHTER_RL.gamma * nextMax - q[actionIdx]);
+}
+
+function executeStep(fighter, target, targetType, dt, learn){
+  const targetPos = target.root?.position || target.position;
+  const dx = targetPos.x - fighter.root.position.x;
+  const dz = targetPos.z - fighter.root.position.z;
+  const dist = Math.hypot(dx, dz);
+  fighter.hitCooldown = Math.max(0, fighter.hitCooldown - dt);
+
+  // Select an action at a fixed decision rate, not on every physics substep.
+  fighter.decisionTimer = Math.max(0, (fighter.decisionTimer || 0) - dt);
+  let decisionMade = false;
+  if (fighter.decisionTimer <= 0 || fighter.currentActionIdx === undefined){
+    const prevState = fighterState(fighter, target, targetType);
+    const actionIdx = chooseAction(fighter, prevState, learn);
+    fighter.currentActionIdx = actionIdx;
+    fighter.currentAction = COMBAT_ACTIONS[actionIdx];
+    decisionMade = true;
+    fighter.decisionTimer = 0.24;
+    fighter.lastDecisionState = prevState;
+    fighter.lastDecisionDistance = dist;
+    if (learn) fighter.epsilon = Math.max(FIGHTER_RL.epsilonMin, fighter.epsilon * FIGHTER_RL.epsilonDecay);
+  }
+
+  const action = fighter.currentAction || 'WAIT';
+  const params = COMBAT_PARAMS[action];
+  if (dist > 0.01) fighter.root.rotation.y = Math.atan2(dx, dz);
+
+  // Do not continuously drive the body into the target collider.
+  const targetRadius = targetType === 'fighter' ? (target.colliderRadius || 0.35) : playerCollider.radius;
+  const desiredGap = fighter.colliderRadius + targetRadius + FIGHTER_COLLISION.preferredGap;
+  if (params.moveSpeed > 0 && dist > desiredGap){
+    const ux=dx/dist, uz=dz/dist;
+    const step=Math.min(params.moveSpeed*dt, Math.max(0, dist-desiredGap));
+    fighter.root.position.x += ux*step;
+    fighter.root.position.z += uz*step;
+  } else if (params.moveSpeed < 0 && dist > 0.01){
+    const step=Math.min(Math.abs(params.moveSpeed)*dt, 0.12);
+    fighter.root.position.x -= (dx/dist)*step;
+    fighter.root.position.z -= (dz/dist)*step;
+  }
+
+  // Animation changes only when the abstract action changes; never restart clips each frame.
+  if (fighter.lastAnimatedAction !== action){
+    const clip=pickClip(fighter, action);
+    if (clip){
+      playClip(fighter, clip, action !== 'LIGHT_ATTACK' && action !== 'HEAVY_ATTACK');
+      fighter.lastAnimatedAction=action;
+    }
+  }
+
+  // Recompute range after movement and include both physical body radii.
+  const postDx=targetPos.x-fighter.root.position.x;
+  const postDz=targetPos.z-fighter.root.position.z;
+  const postDist=Math.hypot(postDx,postDz);
+  const surfaceDistance=Math.max(0,postDist-fighter.colliderRadius-targetRadius);
+  let dmg=0, killed=false;
+  if ((action==='LIGHT_ATTACK'||action==='HEAVY_ATTACK') && surfaceDistance<=params.attackRange && fighter.hitCooldown<=0){
+    dmg=params.damage;
+    fighter.hitCooldown=params.cooldown;
+    if (targetType==='soldier'){
+      RL.soldierHP=Math.max(0,RL.soldierHP-dmg);
+      if (postDist>1e-5){ playerVelocity.x += (postDx/postDist)*2.2; playerVelocity.z += (postDz/postDist)*2.2; }
+      if (RL.soldierHP<=0) killed=true;
+    } else if (target && target.hp!==undefined){
+      target.hp=Math.max(0,target.hp-dmg);
+      if (target.hp<=0){ killed=true; target.alive=false; target.respawnTimer=5; }
+    }
+  }
+
+  const nextState=fighterState(fighter,target,targetType);
+  let reward=0;
+  if (action==='APPROACH') reward += (dist-postDist)*0.5;
+  else if (action==='LIGHT_ATTACK'||action==='HEAVY_ATTACK') reward += dmg>0 ? dmg/8 : -0.15;
+  else if (action==='RETREAT') reward += fighter.hp<fighter.maxHP*0.33 ? 0.15 : -0.08;
+  else reward -= 0.02;
+  if (killed) reward+=6;
+  if (learn && decisionMade && fighter.lastDecisionState!==undefined){
+    updateQ(fighter,fighter.lastDecisionState,fighter.currentActionIdx,reward,nextState,killed);
+  }
+  refreshFighterCollider(fighter);
+  return {damageDealt:dmg,killed,action};
+}
+
+/* ========== NAVIGATION RL ========== */
+const RL = {
+  mode:'manual', q:Object.create(null),
+  episode:0, totalSteps:0, lastReward:0,
+  epsilon:.35, epsilonMin:.05, epsilonDecay:.99,
+  alpha:.15, gamma:.95,
+  running:false, training:false, trainRemaining:0,
+  episodeSteps:0, maxEpisodeSteps:2500,
+  actionIdx:0, actionFrames:0, actionDuration:8,
+  lastState:null, lastAction:0,
+  pendingReward:0, pendingCollision:false,
+  start:new THREE.Vector3(0,.35,0),
+  goal:new THREE.Vector3(0,.35,-12),
+  goalReached:0,
+  soldierHP:100,
+  combatActive:false,
+  goalMarker:null
+};
+
+const NAV_ACTIONS = [
+  { turn: 0, move: 1.0 }, { turn: 0, move: 0.6 }, { turn: 0, move: 0.3 },
+  { turn:-1, move: 1.0 }, { turn: 1, move: 1.0 },
+  { turn:-1, move: 0.4 }, { turn: 1, move: 0.4 },
+  { turn: 0, move: -0.3 },
+  { turn:-1, move: 0.0 }, { turn: 1, move: 0.0 }
+];
+const N_NAV_ACTIONS = NAV_ACTIONS.length;
+const navRay = new THREE.Raycaster();
+const navDir = new THREE.Vector3(), navOrigin = new THREE.Vector3(), navGoalVec = new THREE.Vector3();
+const NAV_SENSOR_ANGLES = [-Math.PI/2, -Math.PI/4, 0, Math.PI/4, Math.PI/2];
+const NAV_SENSOR_LEN = 4;
+
+function playerPos(){ return playerCollider.end; }
+function horizDist(a,b){ return Math.hypot(a.x-b.x, a.z-b.z); }
+function navDist(){ return horizDist(playerPos(), RL.goal); }
+
+function navSensors(){
+  const p = playerPos();
+  navOrigin.copy(p); navOrigin.y += 0.1;
+  const out = [];
+  for (const angle of NAV_SENSOR_ANGLES){
+    const yaw = cameraYaw + angle;
+    navDir.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+    navRay.set(navOrigin, navDir); navRay.far = NAV_SENSOR_LEN;
+    const hit = worldOctree.rayIntersect(navRay.ray);
+    const d = hit ? hit.distance : NAV_SENSOR_LEN;
+    out.push(d < 1.0 ? 0 : d < 2.5 ? 1 : 2);
+  }
+  return out;
+}
+
+function navState(){
+  const p = playerPos();
+  navGoalVec.set(RL.goal.x - p.x, 0, RL.goal.z - p.z);
+  const goalAngle = Math.atan2(-navGoalVec.x, -navGoalVec.z);
+  let rel = goalAngle - cameraYaw;
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  const angleBin = (Math.round(rel / (Math.PI/4)) + 8) % 8;
+  const d = navDist();
+  const distBin = d < 3 ? 0 : d < 6 ? 1 : d < 10 ? 2 : d < 16 ? 3 : d < 24 ? 4 : 5;
+  const hd = playerCollider.start.y - RL.goal.y;
+  const vertBin = hd < -1 ? 0 : hd > 1 ? 2 : 1;
+  const speed = Math.hypot(playerVelocity.x, playerVelocity.z);
+  const speedBin = speed > 3.5 ? 2 : speed > 1.5 ? 1 : 0;
+  return [angleBin, distBin, vertBin, ...navSensors(), speedBin].join(',');
+}
+
+function navQ(state){
+  if (!RL.q[state]) RL.q[state] = new Array(N_NAV_ACTIONS).fill(0);
+  return RL.q[state];
+}
+function navChoose(state, explore){
+  const q = navQ(state);
+  if (explore && Math.random() < RL.epsilon) return Math.floor(Math.random() * N_NAV_ACTIONS);
+  let best = 0, bestV = -Infinity;
+  for (let i = 0; i < q.length; i++) if (q[i] > bestV){ bestV = q[i]; best = i; }
+  const ties = [];
+  for (let i = 0; i < q.length; i++) if (Math.abs(q[i]-bestV) < 1e-6) ties.push(i);
+  return ties[Math.floor(Math.random()*ties.length)];
+}
+function navUpdate(state, action, reward, nextState, terminal){
+  const q = navQ(state);
+  const qNext = navQ(nextState);
+  const nextMax = terminal ? 0 : Math.max(...qNext);
+  q[action] += RL.alpha * (reward + RL.gamma * nextMax - q[action]);
+}
+function navApplyAction(a, dt){
+  cameraYaw += a.turn * 2.4 * dt;
+  const dir = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+  const acc = 18 * a.move;
+  playerVelocity.x += dir.x * acc * dt;
+  playerVelocity.z += dir.z * acc * dt;
+  const hs = Math.hypot(playerVelocity.x, playerVelocity.z), max = 4.5;
+  if (hs > max){ const f = max/hs; playerVelocity.x *= f; playerVelocity.z *= f; }
+}
+
+/* ========== PHYSICS ========== */
+function playerCollisions(){
+  const r = worldOctree.capsuleIntersect(playerCollider);
+  playerOnFloor = false;
+  if (r){
+    playerOnFloor = r.normal.y >= .15;
+    if (!playerOnFloor) playerVelocity.addScaledVector(r.normal, -r.normal.dot(playerVelocity));
+    if (r.depth >= 1e-10) playerCollider.translate(r.normal.multiplyScalar(r.depth));
+  }
+  return r;
+}
+function updatePlayer(dt){
+  let damping = Math.exp(-4*dt) - 1;
+  if (!playerOnFloor){ playerVelocity.y -= GRAVITY * dt; damping *= .1; }
+  playerVelocity.addScaledVector(playerVelocity, damping);
+  playerCollider.translate(playerVelocity.clone().multiplyScalar(dt));
+  return playerCollisions();
+}
+
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+function playerSphereCol(s){
+  const center = new THREE.Vector3().addVectors(playerCollider.start, playerCollider.end).multiplyScalar(.5);
+  const sc = s.collider.center;
+  const radius = playerCollider.radius + s.collider.radius, r2 = radius*radius;
+  for (const p of [playerCollider.start, playerCollider.end, center]){
+    const d2 = p.distanceToSquared(sc);
+    if (d2 < r2){
+      const n = v1.subVectors(p, sc).normalize();
+      const vv1 = v2.copy(n).multiplyScalar(n.dot(playerVelocity));
+      const vv2 = v3.copy(n).multiplyScalar(n.dot(s.velocity));
+      playerVelocity.add(vv2).sub(vv1);
+      s.velocity.add(vv1).sub(vv2);
+      sc.addScaledVector(n, -(radius - Math.sqrt(d2))/2);
+    }
+  }
+}
+function spheresCollisions(){
+  for (let i = 0; i < spheres.length; i++){
+    const s1 = spheres[i];
+    for (let j = i+1; j < spheres.length; j++){
+      const s2 = spheres[j];
+      const d2 = s1.collider.center.distanceToSquared(s2.collider.center);
+      const radius = s1.collider.radius + s2.collider.radius;
+      if (d2 < radius*radius){
+        const n = v1.subVectors(s1.collider.center, s2.collider.center).normalize();
+        const vv1 = v2.copy(n).multiplyScalar(n.dot(s1.velocity));
+        const vv2 = v3.copy(n).multiplyScalar(n.dot(s2.velocity));
+        s1.velocity.add(vv2).sub(vv1);
+        s2.velocity.add(vv1).sub(vv2);
+        const d = (radius - Math.sqrt(d2))/2;
+        s1.collider.center.addScaledVector(n, d);
+        s2.collider.center.addScaledVector(n, -d);
+      }
+    }
+  }
+}
+function updateSpheres(dt){
+  spheres.forEach(s => {
+    s.collider.center.addScaledVector(s.velocity, dt);
+    const r = worldOctree.sphereIntersect(s.collider);
+    if (r){ s.velocity.addScaledVector(r.normal, -r.normal.dot(s.velocity)*1.5); s.collider.center.add(r.normal.multiplyScalar(r.depth)); }
+    else s.velocity.y -= GRAVITY * dt;
+    s.velocity.addScaledVector(s.velocity, Math.exp(-1.5*dt) - 1);
+    playerSphereCol(s);
+  });
+  spheresCollisions();
+  for (const s of spheres) s.mesh.position.copy(s.collider.center);
+}
+
+function snapFighter(f){
+  if (!worldLoaded || !f) return;
+  const p = f.root.position;
+  navOrigin.set(p.x, p.y + 4.5, p.z);
+  navDir.set(0, -1, 0);
+  navRay.set(navOrigin, navDir); navRay.far = 16;
+  const hit = worldOctree.rayIntersect(navRay.ray);
+  if (hit){
+    const hp = hit.position || hit.point;
+    if (hp) p.y = hp.y;
+    else if (typeof hit.distance === 'number') p.y = navOrigin.y - hit.distance;
+  }
+}
+
+/* ========== COMBAT STEP ========== */
+let lastHulkAction = '';
+function stepCombat(dt, learn){
+  if (!worldLoaded || fighters.length === 0) return;
+  RL.combatActive = false;
+  const soldierPos = playerPos();
+  let soldierKilled = false;
+  for (const f of fighters){
+    if (!f.alive){
+      f.respawnTimer -= dt;
+      if (f.respawnTimer <= 0){
+        f.alive = true; f.hp = f.maxHP;
+        f.root.position.set((Math.random()-.5)*14, 0, -4 - Math.random()*10);
+        f.decisionTimer=0; f.currentActionIdx=undefined; f.lastAnimatedAction=null;
+        refreshFighterCollider(f);
+        snapFighter(f);
+        if (f.idleClip) playClip(f, f.idleClip, true);
+      }
+      continue;
+    }
+    const dSold = horizDist(f.root.position, soldierPos);
+    let rival = null, dRival = Infinity;
+    for (const o of fighters){
+      if (o === f || !o.alive) continue;
+      const d = horizDist(f.root.position, o.root.position);
+      if (d < dRival){ dRival = d; rival = o; }
+    }
+    let target, targetType;
+    if (dSold < 9.5 && dSold <= dRival * 1.1){
+      target = { position: soldierPos }; targetType = 'soldier'; RL.combatActive = true;
+    } else if (rival && dRival < 14){
+      target = rival; targetType = 'fighter'; RL.combatActive = true;
+    } else {
+      target = { position: soldierPos }; targetType = 'soldier';
+    }
+    const result = executeStep(f, target, targetType, dt, learn);
+    if (result.killed && targetType === 'soldier') soldierKilled = true;
+    if (f.id === 'hulk' && result.action !== lastHulkAction){
+      lastHulkAction = result.action;
+      const el = document.getElementById('hulk-action-ui');
+      if (el) el.textContent = `Hulk: ${result.action}`;
+    }
+    refreshFighterCollider(f);
+  }
+  // Resolve all body contacts after every agent has proposed movement.
+  resolveFighterCollisions();
+  for (const f of fighters) if (f.alive) snapFighter(f);
+  if (soldierKilled && RL.mode !== 'training'){
+    RL.soldierHP = 100;
+    status.textContent = '💥 Soldier KO — auto-respawned.';
+  }
+}
+
+/* ═══ CHANGED: fighters split into create + load ═══ */
+function applySoldierHeightToSpiderFighters(height){
+  if (!Number.isFinite(height) || height <= 0) return;
+  SOLDIER_MODEL_HEIGHT = height;
+  for (const f of fighters){
+    if (f.id === 'hulk') continue; // Hulk is intentionally larger.
+    f.targetHeight = SOLDIER_MODEL_HEIGHT;
+    f.collisionHeight = SOLDIER_MODEL_HEIGHT;
+    f.colliderRadius = fighterRadiusForHeight(SOLDIER_MODEL_HEIGHT);
+    if (f.collider) f.collider.radius = f.colliderRadius;
+    if (f.proxy){
+      f.root.remove(f.proxy);
+      f.proxy = buildProxy(f.color, SOLDIER_MODEL_HEIGHT);
+      f.root.add(f.proxy);
+    }
+    refreshFighterCollider(f);
+  }
+}
+
+function createAllFighterRoots(){
+  FIGHTERS_DEF.forEach(cfg => {
+    const root = new THREE.Group();
+    root.position.copy(cfg.spawnOffset);
+    scene.add(root);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(.75, 1.05, 28),
+      new THREE.MeshBasicMaterial({ color:cfg.color, side:THREE.DoubleSide, transparent:true, opacity:.85 })
+    );
+    ring.rotation.x = -Math.PI/2; ring.position.y = .05; root.add(ring);
+    const proxy = buildProxy(cfg.color, cfg.targetHeight);
+    root.add(proxy);
+
+    const fighter = {
+      ...cfg, root, proxy, model:null, mixer:null, actions:{},
+      clips:{ approach:[], light:[], heavy:[], wait:[], death:null, hit:null },
+      idleClip:null, activeAction:null,
+      hp:cfg.maxHP, alive:true, respawnTimer:0, hitCooldown:0,
+      collisionHeight:cfg.targetHeight,
+      colliderRadius:fighterRadiusForHeight(cfg.targetHeight),
+      collider:new Capsule(new THREE.Vector3(), new THREE.Vector3(0,1,0), fighterRadiusForHeight(cfg.targetHeight)),
+      decisionTimer:0, currentActionIdx:undefined, currentAction:'WAIT', lastAnimatedAction:null,
+      qTable:Object.create(null),
+      epsilon: FIGHTER_RL.epsilonStart,
+      loaded:false, _loading:false
+    };
+    fighters.push(fighter);
+    refreshFighterCollider(fighter);
+  });
+}
+
+async function loadFighterModel(fighter){
+  if (fighter.loaded || fighter._loading) return;
+  fighter._loading = true;
+  try {
+    const candidates = [fighter.url, ...(fighter.fallbackUrls || [])];
+    const gltf = await loadGlb(candidates, fighter.name);
+    if (fighter.proxy){ fighter.root.remove(fighter.proxy); fighter.proxy = null; }
+    const model = gltf.scene;
+    model.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; c.frustumCulled = false; } });
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3(), center = new THREE.Vector3();
+    box.getSize(size); box.getCenter(center);
+    if (size.y > 0){
+      const s = fighter.targetHeight / size.y;
+      model.scale.setScalar(s);
+      model.position.set(-center.x*s, -box.min.y*s, -center.z*s);
+    }
+    fighter.root.add(model);
+    fighter.model = model;
+    fighter.mixer = new THREE.AnimationMixer(model);
+    attachClips(fighter, gltf.animations);
+    fighter.idleClip = fighter.clips.wait[0] || null;
+    if (fighter.idleClip) playClip(fighter, fighter.idleClip, true);
+    refreshFighterCollider(fighter);
+    snapFighter(fighter);
+    console.log(`[ok] ${fighter.name}: ${gltf.animations.length} clips`);
+  } catch (e){
+    fighter.loadError = e;
+    fighter.loaded = false;
+    console.error(`${fighter.name} model load failed; proxy remains visible:`, e);
+    throw e;
+  } finally {
+    fighter._loading = false;
+    updateRLUI();
+  }
+  fighter.loadError = null;
+  fighter.loaded = true;
+  updateRLUI();
+}
+
+/* ========== SOLDIER ========== */
+async function loadSoldierAsync(){
+  const urls = [
+    'https://cdn.jsdelivr.net/gh/engineer-e/engineer-e@main/bio/3dmodel/Soldier.glb',
+    'https://media.githubusercontent.com/media/engineer-e/engineer-e/main/bio/3dmodel/Soldier.glb',
+    'https://raw.githubusercontent.com/engineer-e/engineer-e/main/bio/3dmodel/Soldier.glb'
+  ];
+  const gltf = await loadGlb(urls, 'Soldier');
+  soldier = gltf.scene;
+  soldier.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } });
+  soldier.scale.setScalar(0.75);
+  characterRoot.add(soldier);
+  soldier.updateMatrixWorld(true);
+  const soldierBounds = new THREE.Box3().setFromObject(soldier);
+  const soldierSize = soldierBounds.getSize(new THREE.Vector3());
+  if (soldierSize.y > 0.1){
+    applySoldierHeightToSpiderFighters(soldierSize.y);
+    console.log(`[scale] Soldier measured height ${soldierSize.y.toFixed(3)}m; all spider fighters will match.`);
+  }
+  soldierMixer = new THREE.AnimationMixer(soldier);
+  gltf.animations.forEach(clip => { soldierActions[clip.name.toLowerCase()] = soldierMixer.clipAction(clip); });
+  soldierLoaded = true;
+  playSoldierAnimation('idle');
+}
+
+function playSoldierAnimation(name){
+  if (!soldierMixer) return;
+  const next = soldierActions[name.toLowerCase()];
+  if (!next || activeSoldierAction === next) return;
+  next.reset(); next.enabled = true;
+  next.setEffectiveTimeScale(1); next.setEffectiveWeight(1);
+  next.fadeIn(.2); next.play();
+  if (activeSoldierAction) activeSoldierAction.fadeOut(.2);
+  activeSoldierAction = next;
+}
+
+/* ========== PORTFOLIO (unchanged) ========== */
+const portfolioGroup = new THREE.Group();
+portfolioGroup.visible = false;
+scene.add(portfolioGroup);
+const SCREEN_W = 1600, SCREEN_H = 1000;
+const screenCanvas = document.createElement('canvas');
+screenCanvas.width = SCREEN_W; screenCanvas.height = SCREEN_H;
+const ctx = screenCanvas.getContext('2d');
+const screenTexture = new THREE.CanvasTexture(screenCanvas);
+screenTexture.colorSpace = THREE.SRGBColorSpace;
+screenTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+portfolioGroup.add(new THREE.Mesh(
+  new THREE.PlaneGeometry(5.6, 3.5),
+  new THREE.MeshBasicMaterial({ map:screenTexture, side:THREE.DoubleSide })
+));
+const pFrame = new THREE.Mesh(new THREE.BoxGeometry(5.78, 3.68, .13),
+  new THREE.MeshStandardMaterial({ color:0x142b43, metalness:.75, roughness:.25 }));
+pFrame.position.z = -.09; portfolioGroup.add(pFrame);
+const pEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(5.8,3.7,.14)),
+  new THREE.LineBasicMaterial({ color:0x4fcaff }));
+pEdge.position.z = -.08; portfolioGroup.add(pEdge);
+
+let portfolioOpen = false, portfolioPage = 0;
+const hitAreas = [];
+const profiles = [
+  { title:'Electronic Profile', sub:'GitHub - engineer-e', url:'https://github.com/engineer-e/' },
+  { title:'Work Profile', sub:'GitHub - engineer-work', url:'https://github.com/engineer-work/' },
+  { title:'Instagram', sub:'@gobalkrishnan.engineer', url:'https://www.instagram.com/gobalkrishnan.engineer/' },
+  { title:'LinkedIn', sub:'engineer-work', url:'https://www.linkedin.com/in/engineer-work/' },
+  { title:'Hugging Face', sub:'gobalkrishnan', url:'https://huggingface.co/gobalkrishnan' },
+  { title:'YouTube', sub:'My YouTube videos', url:'https://www.youtube.com/@gobalkrishnanv-j2w' }
+];
+const apps = [
+  { title:'01 - MathSci Editor', sub:'Mathematical and scientific editor', url:'https://engineer-work.github.io/MathSci-Simulation/' },
+  { title:'02 - Daily Activity Planner', sub:'Record activity', url:'https://daily-activity-planner.ai.studio/' },
+  { title:'03 - Cornell Note Taking', sub:'Web version', url:'https://engineer-work.github.io/cornell-notes-pro/' },
+  { title:'04 - Cornell Note Taking (Store)', sub:'Windows version', url:'https://apps.microsoft.com/store/detail/9PMF15NP0JLS?cid=DevShareMCLPCS' },
+  { title:'05 - Planner App', sub:'Education', url:'https://engineer-work.github.io/planner-app/' },
+  { title:'06 - Medical Manuscript ❤️', sub:'Medical app', url:'https://medical-manuscript.ai.studio/' },
+  { title:'07 - Image Library ❤️', sub:'Image learning', url:'https://learnfromimage.ai.studio/' },
+  { title:'08 - YouTube', sub:'My channel', url:'https://www.youtube.com/@gobalkrishnanv-j2w' }
+];
+const donationURL = 'https://engineer-e.github.io/Nvidia-Learning/donate/donate.html';
+const myLifeURL = 'https://engineer-work.github.io/Join-Company/README-life.html';
+function rr(c,x,y,w,h,r){ c.beginPath(); c.roundRect(x,y,w,h,r); }
+function drawBtn(x,y,w,h,title,sub,url){
+  rr(ctx,x,y,w,h,18);
+  ctx.fillStyle='#102b43'; ctx.fill();
+  ctx.strokeStyle='#347ca5'; ctx.lineWidth=3; ctx.stroke();
+  ctx.fillStyle='#75d8ff'; ctx.font='bold 29px Arial';
+  ctx.fillText(title, x+22, y+42, w-40);
+  ctx.fillStyle='#d4e6f3'; ctx.font='21px Arial';
+  ctx.fillText(sub, x+22, y+80, w-40);
+  hitAreas.push({ x,y,w,h,url });
+}
+function drawPortfolio(){
+  hitAreas.length = 0;
+  const g = ctx.createLinearGradient(0,0,SCREEN_W,SCREEN_H);
+  g.addColorStop(0,'#071525'); g.addColorStop(1,'#123653');
+  ctx.fillStyle = g; ctx.fillRect(0,0,SCREEN_W,SCREEN_H);
+  ctx.fillStyle='#55cfff'; ctx.font='bold 54px Arial';
+  ctx.fillText('Gobal Krishnan V - My Profile ❤️', 55, 78);
+  ctx.fillStyle='#d1e6f5'; ctx.font='25px Arial';
+  ctx.fillText('Learning • Engineering • Technology • Development', 58, 123);
+  ctx.strokeStyle='#3c83a9'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(55,150); ctx.lineTo(1545,150); ctx.stroke();
+  [{l:'1 PROFILES',p:0},{l:'2 APPLICATIONS',p:1},{l:'3 ABOUT & DONATE',p:2}].forEach((tab,i)=>{
+    const x = 55 + i*500;
+    rr(ctx,x,175,460,62,13);
+    ctx.fillStyle = portfolioPage === tab.p ? '#087eae' : '#18334b'; ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 25px Arial'; ctx.textAlign='center';
+    ctx.fillText(tab.l, x+230, 215); ctx.textAlign='left';
+    hitAreas.push({ x,y:175,w:460,h:62,page:tab.p });
+  });
+  if (portfolioPage === 0){
+    ctx.fillStyle='#fff'; ctx.font='bold 31px Arial';
+    ctx.fillText('Connect with me', 58, 292);
+    profiles.forEach((p,i)=>drawBtn(55+(i%2)*755, 320+Math.floor(i/2)*185, 720, 150, p.title, p.sub, p.url));
+  } else if (portfolioPage === 1){
+    ctx.fillStyle='#fff'; ctx.font='bold 31px Arial';
+    ctx.fillText('Applications I have created', 58, 292);
+    apps.forEach((p,i)=>drawBtn(55+(i%2)*755, 315+Math.floor(i/2)*155, 720, 125, p.title, p.sub, p.url));
+  } else {
+    ctx.fillStyle='#fff'; ctx.font='bold 38px Arial';
+    ctx.fillText('Created for my ambition, passion, hobby, career and growth.', 65, 340);
+    ctx.fillStyle='#d4e6f3'; ctx.font='29px Arial';
+    ctx.fillText('These applications are part of my future learning notes', 65, 410);
+    ctx.fillText('and my continuous learning and development.', 65, 455);
+    rr(ctx,65,550,600,120,20);
+    ctx.fillStyle='#8c4c14'; ctx.fill();
+    ctx.strokeStyle='#ffc078'; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='bold 38px Arial';
+    ctx.fillText('❤️ SUPPORT / DONATE', 105, 625);
+    hitAreas.push({ x:65,y:550,w:600,h:120,url:donationURL });
+    rr(ctx,700,550,600,120,20);
+    ctx.fillStyle='#559944'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='bold 38px Arial';
+    ctx.fillText('❤️ My Life - History', 750, 625);
+    hitAreas.push({ x:700,y:550,w:600,h:120,url:myLifeURL });
+  }
+  rr(ctx,1430,35,115,65,12);
+  ctx.fillStyle='#a62e39'; ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='bold 25px Arial'; ctx.textAlign='center';
+  ctx.fillText('CLOSE', 1487, 77); ctx.textAlign='left';
+  hitAreas.push({ x:1430,y:35,w:115,h:65,close:true });
+  screenTexture.needsUpdate = true;
+}
+drawPortfolio();
+
+const portfolioTransform = new TransformControls(camera, renderer.domElement);
+portfolioTransform.setMode('translate'); portfolioTransform.setSpace('world');
+portfolioTransform.setSize(.8); portfolioTransform.attach(portfolioGroup);
+const pGizmo = portfolioTransform.getHelper();
+pGizmo.visible = false; scene.add(pGizmo);
+let pDragging = false;
+portfolioTransform.addEventListener('dragging-changed', e => {
+  pDragging = e.value;
+  if (e.value) for (const k in keyStates) keyStates[k] = false;
+});
+function showGizmo(show){ pGizmo.visible = show; portfolioTransform.enabled = show; }
+
+let pCamReady = false, pCamDist = 8;
+const MINZ = 3.5, MAXZ = 16;
+const pTarget = new THREE.Vector3(), pOffset = new THREE.Vector3();
+function updatePortfolioCam(){
+  if (!portfolioOpen || !pCamReady) return;
+  pTarget.copy(portfolioGroup.position);
+  pOffset.set(0, 1.4, pCamDist).applyQuaternion(portfolioGroup.quaternion);
+  camera.position.copy(pTarget).add(pOffset);
+  camera.lookAt(pTarget);
+}
+function openPortfolio(){
+  portfolioOpen = true; portfolioPage = 0;
+  drawPortfolio();
+  portfolioGroup.visible = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  for (const k in keyStates) keyStates[k] = false;
+  const px = -Math.sin(cameraYaw), pz = -Math.cos(cameraYaw);
+  portfolioGroup.position.set(
+    playerCollider.start.x + px*3.2,
+    playerCollider.start.y + 1.6,
+    playerCollider.start.z + pz*3.2
+  );
+  portfolioGroup.rotation.set(0, cameraYaw, 0);
+  portfolioTransform.attach(portfolioGroup);
+  portfolioTransform.enabled = true;
+  showGizmo(true);
+  pCamDist = 8; pCamReady = true;
+  updatePortfolioCam();
+}
+function closePortfolio(){
+  portfolioOpen = false;
+  portfolioGroup.visible = false;
+  showGizmo(false);
+  pDragging = false; pCamReady = false;
+  for (const k in keyStates) keyStates[k] = false;
+}
+function togglePortfolio(){ portfolioOpen ? closePortfolio() : openPortfolio(); }
+
+const screenRay = new THREE.Raycaster(), screenMouse = new THREE.Vector2();
+let pStart = null;
+function clickScreen(e){
+  const rect = renderer.domElement.getBoundingClientRect();
+  screenMouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  screenMouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  screenRay.setFromCamera(screenMouse, camera);
+  const hits = screenRay.intersectObject(portfolioGroup.children[0], false);
+  if (!hits.length) return;
+  const uv = hits[0].uv;
+  const px = uv.x * SCREEN_W, py = (1-uv.y) * SCREEN_H;
+  for (const a of hitAreas){
+    if (px >= a.x && px <= a.x+a.w && py >= a.y && py <= a.y+a.h){
+      if (a.close){ closePortfolio(); return; }
+      if (a.page !== undefined){ portfolioPage = a.page; drawPortfolio(); return; }
+      if (a.url){ window.open(a.url, '_blank', 'noopener,noreferrer'); return; }
+    }
+  }
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!portfolioOpen || e.button !== 0) return;
+  pStart = { x:e.clientX, y:e.clientY };
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!portfolioOpen || !pStart){ pStart = null; return; }
+  const dx = e.clientX - pStart.x, dy = e.clientY - pStart.y;
+  const moved = Math.sqrt(dx*dx + dy*dy);
+  pStart = null;
+  if (moved > 5 || pDragging) return;
+  clickScreen(e);
+});
+renderer.domElement.addEventListener('wheel', e => {
+  if (!portfolioOpen) return;
+  e.preventDefault();
+  pCamDist = THREE.MathUtils.clamp(pCamDist + e.deltaY*.01, MINZ, MAXZ);
+  updatePortfolioCam();
+}, { passive:false });
+
+/* ========== MODE CONTROL ========== */
+function setRLMode(mode){
+  RL.mode = mode;
+  RL.training = mode === 'training';
+  RL.running = mode === 'autopilot';
+  for (const k in keyStates) keyStates[k] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.querySelectorAll('#rl-panel button').forEach(b => b.classList.remove('active'));
+  if (mode === 'manual'){ document.getElementById('manual-btn').classList.add('active'); status.textContent = 'Manual control active.'; }
+  else if (mode === 'training'){ document.getElementById('train-btn').classList.add('active'); status.textContent = 'Navigation RL training…'; }
+  else if (mode === 'autopilot'){ document.getElementById('auto-btn').classList.add('active'); status.textContent = 'Autopilot active.'; }
+  else status.textContent = 'RL stopped.';
+  updateRLUI();
+}
+function beginTraining(n){
+  if (!worldLoaded){ status.textContent = 'Wait for the world.'; return; }
+  RL.trainRemaining = n; RL.episode = 0;
+  RL.epsilon = Math.max(RL.epsilon, 0.12);
+  RL.goalReached = 0;
+  playerVelocity.set(0,0,0);
+  navReset();
+  setRLMode('training');
+  status.textContent = `Navigation training: ${n} episodes.`;
+}
+function stopRL(){
+  RL.trainRemaining = 0;
+  RL.running = false; RL.training = false;
+  setRLMode('stopped');
+  playerVelocity.x = 0; playerVelocity.z = 0;
+}
+function startAutopilot(){
+  if (!worldLoaded){ status.textContent = 'Wait for world.'; return; }
+  navReset(); RL.actionFrames = 0;
+  setRLMode('autopilot');
+}
+function navReset(){
+  playerCollider.start.copy(RL.start);
+  playerCollider.end.set(RL.start.x, RL.start.y + 0.65, RL.start.z);
+  playerVelocity.set(0,0,0);
+  playerOnFloor = false;
+  cameraYaw = 0; cameraPitch = 0.12;
+  RL.episodeSteps = 0;
+  RL.actionFrames = 0; RL.actionIdx = 0; RL.lastAction = 0; RL.lastState = null;
+  RL.pendingReward = 0; RL.pendingCollision = false;
+  fighters.forEach(f => {
+    f.hp = f.maxHP; f.alive = true; f.respawnTimer = 0;
+    f.root.position.copy(f.spawnOffset);
+    f.decisionTimer=0; f.currentActionIdx=undefined; f.lastAnimatedAction=null;
+    refreshFighterCollider(f);
+    snapFighter(f);
+  });
+  RL.soldierHP = 100;
+  updateRLUI();
+}
+function navTrainStep(dt){
+  if (!RL.training || !worldLoaded) return;
+  if (RL.actionFrames <= 0){
+    RL.lastState = navState();
+    RL.lastAction = navChoose(RL.lastState, true);
+    RL.actionFrames = RL.actionDuration;
+    RL.pendingReward = 0; RL.pendingCollision = false;
+  }
+  const oldD = navDist();
+  navApplyAction(NAV_ACTIONS[RL.lastAction], dt);
+  const cr = updatePlayer(dt);
+  RL.actionFrames--;
+  const newD = navDist();
+  const fallen = playerPos().y < -10;
+  const reached = newD < 1.35;
+  if (cr && cr.normal.y < 0.5) RL.pendingCollision = true;
+  let stepR = (oldD - newD)*10 - 0.005;
+  if (oldD - newD < -0.01) stepR -= 0.03;
+  RL.pendingReward += stepR;
+  RL.totalSteps++; RL.episodeSteps++;
+  const terminal = reached || fallen || RL.episodeSteps >= RL.maxEpisodeSteps;
+  if (terminal){
+    let bonus = 0;
+    if (RL.pendingCollision) bonus -= 0.5;
+    if (fallen) bonus -= 20;
+    if (reached) bonus += 40;
+    navUpdate(RL.lastState, RL.lastAction, RL.pendingReward + bonus, navState(), true);
+    RL.lastReward = RL.pendingReward + bonus;
+    if (reached) RL.goalReached++;
+    RL.episode++; RL.trainRemaining--;
+    RL.epsilon = Math.max(RL.epsilonMin, RL.epsilon * RL.epsilonDecay);
+    updateRLUI();
+    if (RL.trainRemaining <= 0){
+      RL.training = false;
+      setRLMode('stopped');
+      status.textContent = 'Training finished. Try Autopilot.';
+      saveBrains();
+      return;
+    }
+    navReset();
+    return;
+  }
+  if (RL.actionFrames <= 0){
+    const ns = navState();
+    if (RL.pendingCollision) RL.pendingReward -= 0.5;
+    navUpdate(RL.lastState, RL.lastAction, RL.pendingReward, ns, false);
+    RL.lastReward = RL.pendingReward;
+    RL.lastState = ns;
+    RL.pendingReward = 0; RL.pendingCollision = false;
+  }
+}
+function navAutoStep(dt){
+  if (!RL.running || !worldLoaded) return;
+  if (RL.actionFrames <= 0){
+    RL.actionIdx = navChoose(navState(), false);
+    RL.actionFrames = RL.actionDuration;
+  }
+  navApplyAction(NAV_ACTIONS[RL.actionIdx], dt);
+  RL.actionFrames--;
+}
+
+/* ========== MANUAL CONTROLS ========== */
+const fwdV = new THREE.Vector3(), rightV = new THREE.Vector3();
+function getFwd(){ fwdV.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw)); return fwdV; }
+function getRight(){ rightV.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw)); return rightV; }
+function manualControls(dt){
+  if (portfolioOpen || !worldLoaded || RL.mode !== 'manual') return;
+  const run = keyStates.ShiftLeft || keyStates.ShiftRight;
+  const sd = dt * (playerOnFloor ? 24 : 8) * (run ? 1.7 : 1);
+  if (keyStates.KeyW || keyStates.ArrowUp) playerVelocity.addScaledVector(getFwd(), sd);
+  if (keyStates.KeyS || keyStates.ArrowDown) playerVelocity.addScaledVector(getFwd(), -sd);
+  if (keyStates.KeyA || keyStates.ArrowLeft) playerVelocity.addScaledVector(getRight(), -sd);
+  if (keyStates.KeyD || keyStates.ArrowRight) playerVelocity.addScaledVector(getRight(), sd);
+  if (playerOnFloor && keyStates.Space){ playerVelocity.y = JUMP_SPEED; playerOnFloor = false; }
+}
+
+/* ========== UI ========== */
+function updateRLUI(){
+  document.getElementById('rl-mode').textContent = RL.mode.toUpperCase();
+  document.getElementById('rl-episode').textContent = RL.episode;
+  document.getElementById('rl-steps').textContent = RL.totalSteps;
+  document.getElementById('rl-reward').textContent = RL.lastReward.toFixed(2);
+  document.getElementById('rl-distance').textContent = worldLoaded ? navDist().toFixed(2) + ' m' : '--';
+  document.getElementById('rl-states').textContent = Object.keys(RL.q).length;
+  document.getElementById('rl-success').textContent = RL.goalReached;
+  document.getElementById('rl-epsilon').textContent = (RL.epsilon * 100).toFixed(1) + '%';
+  const ce = document.getElementById('rl-combat');
+  if (ce){ ce.textContent = RL.combatActive ? '⚔ FIGHTING' : 'IDLE'; ce.style.color = RL.combatActive ? '#ff6b6b' : '#45d49b'; }
+  const hp = document.getElementById('hp-ui');
+  if (hp){
+    let near = 100, best = Infinity;
+    for (const f of fighters){
+      if (!f.alive) continue;
+      const d = horizDist(playerPos(), f.root.position);
+      if (d < best){ best = d; near = f.hp; }
+    }
+    hp.textContent = `${Math.ceil(RL.soldierHP)} / ${Math.ceil(near)}`;
+  }
+  const alive = document.getElementById('arena-alive-ui');
+  if (alive) alive.textContent = `${fighters.filter(f=>f.alive).length} / ${fighters.length}`;
+  const aq = document.getElementById('arena-q-ui');
+  if (aq) aq.textContent = fighters.reduce((a,f) => a + Object.keys(f.qTable).length, 0);
+  const ml = document.getElementById('models-loaded-ui');
+  if (ml){
+    const lc = (soldierLoaded?1:0) + fighters.filter(f=>f.loaded).length + (LoaderUI.rows['Collision World']?.status === 'done' ? 1 : 0);
+    const tm = 2 + fighters.length;
+    ml.textContent = `${lc} / ${tm}`;
+    ml.style.color = lc === tm ? '#45d49b' : '#ffcc66';
+  }
+  const total = Math.max(1, Number(document.getElementById('episodes-input').value) || 100);
+  document.getElementById('progress').style.width = Math.min(100, RL.episode/total*100) + '%';
+}
+
+/* ========== BRAIN SAVE/LOAD ========== */
+function saveBrains(){
+  try {
+    const fq = {}; fighters.forEach(f => { fq[f.id] = f.qTable; });
+    localStorage.setItem('cortex-rl-v2', JSON.stringify({
+      nav_q:RL.q, nav_epsilon:RL.epsilon, nav_episode:RL.episode, fighters_q:fq
+    }));
+    status.textContent = 'All brains saved.';
+  } catch (e){ status.textContent = 'Save failed.'; }
+}
+function loadBrains(){
+  try {
+    const raw = localStorage.getItem('cortex-rl-v2');
+    if (!raw){ status.textContent = 'No saved brain.'; return; }
+    const data = JSON.parse(raw);
+    RL.q = Object.assign(Object.create(null), data.nav_q || {});
+    RL.epsilon = data.nav_epsilon ?? RL.epsilon;
+    RL.episode = data.nav_episode ?? 0;
+    if (data.fighters_q){
+      fighters.forEach(f => {
+        if (data.fighters_q[f.id]) f.qTable = Object.assign(Object.create(null), data.fighters_q[f.id]);
+      });
+    }
+    updateRLUI();
+    status.textContent = 'Brains loaded.';
+  } catch (e){ status.textContent = 'Load failed.'; }
+}
+async function resetBrains(){
+  stopRL();
+  RL.q = Object.create(null);
+  fighters.forEach(f => { f.qTable = Object.create(null); f.epsilon = FIGHTER_RL.epsilonStart; });
+  RL.episode = 0; RL.totalSteps = 0;
+  RL.epsilon = 0.35; RL.lastReward = 0; RL.goalReached = 0;
+  localStorage.removeItem('cortex-rl-v2');
+  await idbClear();
+  updateRLUI();
+  status.textContent = 'All brains and model cache cleared.';
+}
+
+/* ========== GOAL / SUMMON ========== */
+function setGoalInFront(){
+  const dir = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+  const basePos = playerPos().clone().addScaledVector(dir, 6.5);
+  fighters.forEach((f, i) => {
+    const a = (i/fighters.length) * Math.PI*2;
+    const r = 3.2;
+    f.alive = true; f.hp = f.maxHP; f.respawnTimer = 0;
+    f.root.position.set(basePos.x + Math.cos(a)*r, playerCollider.start.y - playerCollider.radius, basePos.z + Math.sin(a)*r);
+    snapFighter(f);
+  });
+  RL.goal.copy(basePos);
+  if (RL.goalMarker) RL.goalMarker.position.set(RL.goal.x, 0.12, RL.goal.z);
+  RL.soldierHP = 100; RL.lastState = null;
+  RL.pendingReward = 0; RL.pendingCollision = false;
+  status.textContent = 'Fighters summoned.';
+  updateRLUI();
+}
+function faceNearest(){
+  fighters.forEach(snapFighter);
+  const p = playerPos();
+  let best = null, bd = Infinity;
+  for (const f of fighters){
+    if (!f.alive) continue;
+    const d = horizDist(p, f.root.position);
+    if (d < bd){ bd = d; best = f; }
+  }
+  if (!best) return;
+  const h = best.root.position;
+  cameraYaw = Math.atan2(-(h.x - p.x), -(h.z - p.z));
+  cameraPitch = 0.08;
+  status.textContent = `Facing ${best.name} (${bd.toFixed(1)}m).`;
+}
+
+/* ========== GOAL MARKER ========== */
+const goalGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.12, 32);
+const goalMat = new THREE.MeshStandardMaterial({ color:0x20e88a, emissive:0x087e40 });
+RL.goalMarker = new THREE.Mesh(goalGeo, goalMat);
+RL.goalMarker.position.set(RL.goal.x, 0.12, RL.goal.z);
+RL.goalMarker.castShadow = true;
+scene.add(RL.goalMarker);
+
+/* ========== BUTTONS ========== */
+document.getElementById('train-btn').addEventListener('click', () => {
+  const n = Math.max(1, Math.min(10000, Number(document.getElementById('episodes-input').value) || 100));
+  beginTraining(n);
+});
+document.getElementById('auto-btn').addEventListener('click', startAutopilot);
+document.getElementById('manual-btn').addEventListener('click', () => setRLMode('manual'));
+document.getElementById('stop-btn').addEventListener('click', stopRL);
+document.getElementById('save-btn').addEventListener('click', saveBrains);
+document.getElementById('load-btn').addEventListener('click', loadBrains);
+document.getElementById('reset-btn').addEventListener('click', resetBrains);
+document.getElementById('goal-btn').addEventListener('click', setGoalInFront);
+document.getElementById('find-hulk-btn').addEventListener('click', faceNearest);
+
+/* ========== SOLDIER UPDATE + CAMERA + BALL ========== */
+const soldierMoveDir = new THREE.Vector3();
+function updateSoldier(){
+  if (!soldierLoaded || !soldier) return;
+  characterRoot.position.set(
+    playerCollider.start.x,
+    playerCollider.start.y - playerCollider.radius,
+    playerCollider.start.z
+  );
+  soldierMoveDir.set(playerVelocity.x, 0, playerVelocity.z);
+  const hs = soldierMoveDir.length();
+  if (hs > 0.15){
+    soldierMoveDir.normalize();
+    characterRoot.rotation.y = Math.atan2(soldierMoveDir.x, soldierMoveDir.z) - Math.PI;
+    const run = (RL.mode === 'manual' && (keyStates.ShiftLeft || keyStates.ShiftRight)) || (RL.mode !== 'manual' && hs > 5);
+    playSoldierAnimation(run ? 'run' : 'walk');
+  } else playSoldierAnimation('idle');
+}
+
+const camOrig = new THREE.Vector3(), camDir = new THREE.Vector3(), camDesired = new THREE.Vector3();
+const camTarget = new THREE.Vector3(), camRay = new THREE.Ray();
+function updateCamera(){
+  if (portfolioOpen){ updatePortfolioCam(); return; }
+  const ph = playerCollider.end;
+  camOrig.copy(ph); camOrig.y += 0.15;
+  camDesired.set(
+    ph.x + Math.sin(cameraYaw) * 4.5,
+    ph.y + 1.3 + Math.sin(cameraPitch) * 1.5,
+    ph.z + Math.cos(cameraYaw) * 4.5
+  );
+  camDir.subVectors(camDesired, camOrig);
+  const dd = camDir.length(); camDir.normalize();
+  camRay.origin.copy(camOrig); camRay.direction.copy(camDir);
+  const wh = worldOctree.rayIntersect(camRay);
+  if (wh){
+    const sd = Math.max(0.25, Math.min(dd, wh.distance - 0.25));
+    camDesired.copy(camOrig).addScaledVector(camDir, sd);
+  }
+  camera.position.copy(camDesired);
+  camTarget.copy(ph); camTarget.y += 0.55;
+  camera.lookAt(camTarget);
+}
+function throwBall(){
+  if (portfolioOpen) return;
+  const s = spheres[sphereIdx];
+  camera.getWorldDirection(playerDirection);
+  s.collider.center.copy(playerCollider.end).addScaledVector(playerDirection, playerCollider.radius * 1.5);
+  const hold = Math.max(0, performance.now() - mouseTime);
+  const impulse = 15 + 30 * (1 - Math.exp(-hold * 0.001));
+  s.velocity.copy(playerDirection).multiplyScalar(impulse);
+  s.velocity.addScaledVector(playerVelocity, 2);
+  sphereIdx = (sphereIdx + 1) % spheres.length;
+}
+function teleportOob(){
+  if (playerCollider.end.y <= -25){
+    playerCollider.start.copy(RL.start);
+    playerCollider.end.set(RL.start.x, RL.start.y + 0.65, RL.start.z);
+    playerVelocity.set(0,0,0);
+    playerOnFloor = false;
+    if (RL.mode === 'training') RL.lastState = null;
+  }
+}
+
+/* ========== INPUT ========== */
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyP' && !e.repeat){ togglePortfolio(); e.preventDefault(); return; }
+  if (portfolioOpen){
+    switch (e.key.toLowerCase()){
+      case 'w': portfolioTransform.setMode('translate'); break;
+      case 'e': portfolioTransform.setMode('rotate'); break;
+      case 'r': portfolioTransform.setMode('scale'); break;
+      case 'q': portfolioTransform.setSpace(portfolioTransform.space === 'local' ? 'world' : 'local'); break;
+      case 'x': portfolioTransform.showX = !portfolioTransform.showX; break;
+      case 'y': portfolioTransform.showY = !portfolioTransform.showY; break;
+      case 'z': portfolioTransform.showZ = !portfolioTransform.showZ; break;
+      case 'escape': portfolioTransform.reset(); break;
+    }
+    e.preventDefault(); return;
+  }
+  if (RL.mode !== 'manual') return;
+  keyStates[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keyStates[e.code] = false; });
+
+renderer.domElement.addEventListener('mousedown', e => {
+  if (portfolioOpen || RL.mode !== 'manual') return;
+  if (document.pointerLockElement !== document.body) document.body.requestPointerLock();
+  if (e.button === 0) mouseTime = performance.now();
+});
+document.addEventListener('mousemove', e => {
+  if (portfolioOpen || RL.mode !== 'manual') return;
+  if (document.pointerLockElement === document.body){
+    cameraYaw -= e.movementX / 500;
+    cameraPitch -= e.movementY / 500;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch, -0.25, 0.65);
+  }
+});
+document.addEventListener('mouseup', e => {
+  if (portfolioOpen || RL.mode !== 'manual') return;
+  if (e.button === 0 && document.pointerLockElement === document.body) throwBall();
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ========== MAIN LOOP ========== */
+let uiTimer = 0, prevTime = 0;
+function animate(){
+  const now = performance.now();
+  const fd = prevTime === 0 ? 1/60 : Math.min((now - prevTime)/1000, 0.05);
+  prevTime = now;
+  const dt = fd / STEPS;
+  if (!portfolioOpen){
+    for (let i = 0; i < STEPS; i++){
+      const learnToggle = document.getElementById('continuous-learn-toggle').checked;
+      if (RL.mode === 'training'){
+        navTrainStep(dt);
+        stepCombat(dt, true);
+        updateSpheres(dt);
+      } else if (RL.mode === 'autopilot'){
+        navAutoStep(dt);
+        stepCombat(dt, learnToggle);
+        updatePlayer(dt);
+        updateSpheres(dt);
+      } else if (RL.mode === 'manual'){
+        manualControls(dt);
+        stepCombat(dt, learnToggle);
+        updatePlayer(dt);
+        updateSpheres(dt);
+      } else {
+        stepCombat(dt, learnToggle);
+        updatePlayer(dt);
+        updateSpheres(dt);
+      }
+      resolveFighterCollisions();
+      teleportOob();
+    }
+  }
+  if (soldierMixer) soldierMixer.update(fd);
+  for (const f of fighters){
+    if (f.mixer) f.mixer.update(fd);
+    else if (f.proxy && f.proxy.userData?.la){
+      const t = now * 0.006;
+      const sw = f.alive ? Math.sin(t) * 0.55 : 0;
+      f.proxy.userData.la.rotation.x = sw;
+      f.proxy.userData.ra.rotation.x = -sw;
+      f.proxy.userData.ll.rotation.x = -sw * 0.8;
+      f.proxy.userData.rl.rotation.x = sw * 0.8;
+    }
+  }
+  updateSoldier();
+  updateCamera();
+  renderer.render(scene, camera);
+  stats.update();
+  uiTimer += fd;
+  if (uiTimer > 0.15){ updateRLUI(); uiTimer = 0; }
+}
+renderer.setAnimationLoop(animate);
+
+/* ═══ CHANGED: STRICT SEQUENTIAL BOOTSTRAP ═══
+   Phase 1: World (await)
+   Phase 2: Soldier (await)
+   Phase 3: Hulk (await)
+   Gate Enter button on World + Soldier + Hulk resolved
+   Phase 4: Ghost-Spider, Spider-Gwen, Spider-Man — one by one, in background
+*/
+const WORLD_URLS = [
+  // Keep the Three.js version aligned with the import map, then use independent hosts.
+  'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r180/examples/models/gltf/collision-world.glb',
+  'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/collision-world.glb',
+  'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/collision-world.glb',
+  'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/collision-world.glb'
+];
+
+function createFallbackArena(){
+  // Offline-safe arena: actual meshes are also fed into the Octree, not just rendered.
+  const group = new THREE.Group();
+  group.name = 'ProceduralFallbackArena';
+  const floorMat = new THREE.MeshStandardMaterial({ color:0x536777, roughness:.92, metalness:.05 });
+  const wallMat = new THREE.MeshStandardMaterial({ color:0x263e50, roughness:.88 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(80, .5, 80), floorMat);
+  floor.position.y = -.25;
+  floor.receiveShadow = true;
+  group.add(floor);
+  const wallSpecs = [
+    [80, 8, .5, 0, 4, -40], [80, 8, .5, 0, 4, 40],
+    [.5, 8, 80, -40, 4, 0], [.5, 8, 80, 40, 4, 0]
+  ];
+  for (const [w,h,d,x,y,z] of wallSpecs){
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), wallMat);
+    wall.position.set(x,y,z); wall.castShadow = true; wall.receiveShadow = true;
+    group.add(wall);
+  }
+  const grid = new THREE.GridHelper(80, 40, 0x8cb4c8, 0x668091);
+  grid.position.y = .006;
+  group.add(grid);
+  scene.add(group);
+  worldOctree.fromGraphNode(group);
+  return group;
+}
+
+async function bootstrap(){
+  // Create fighter proxy roots synchronously so animate() has them from frame 1
+  createAllFighterRoots();
+
+  // ── Phase 1: collision world ──
+  let worldSource = 'remote GLB';
+  try {
+    const gltf = await loadGlb(WORLD_URLS, 'Collision World');
+    scene.add(gltf.scene);
+    worldOctree.fromGraphNode(gltf.scene);
+    gltf.scene.traverse(c => {
+      if (c.isMesh){
+        c.castShadow = true; c.receiveShadow = true;
+        if (c.material?.map) c.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      }
+    });
+    worldSource = 'remote GLB';
+  } catch (e){
+    // A remote arena is optional. Do not abort all model loading because one CDN is down.
+    console.error('[phase 1/4] remote world unavailable; using local procedural arena:', e);
+    createFallbackArena();
+    worldSource = 'offline fallback arena';
+    LoaderUI.set('Collision World', 1, 'done', 'Using offline procedural arena; remote GLB unavailable.');
+  }
+  const helper = new OctreeHelper(worldOctree);
+  helper.visible = false;
+  scene.add(helper);
+  worldLoaded = true;
+  playerCollisions();
+  fighters.forEach(snapFighter);
+  status.textContent = `${worldSource} ready — loading soldier…`;
+  updateRLUI();
+  console.log('[phase 1/4] world ready:', worldSource);
+
+  // ── Phase 2: soldier (critical) ──
+  try {
+    await loadSoldierAsync();
+    status.textContent = 'Soldier loaded — loading Hulk…';
+    updateRLUI();
+    console.log('[phase 2/4] soldier done');
+  } catch (e){
+    console.error('[phase 2/4] soldier failed:', e);
+  }
+
+  // ── Phase 3: Hulk (critical) ──
+  const hulk = fighters.find(f => f.id === 'hulk');
+  if (hulk){
+    try {
+      await loadFighterModel(hulk);
+      status.textContent = 'Hulk loaded — you can enter!';
+      console.log('[phase 3/4] hulk done');
+    } catch (e){
+      console.error('[phase 3/4] hulk failed:', e);
+    }
+  }
+
+  // ── Gate: World + Soldier + Hulk must have resolved ──
+  LoaderUI.enableEnter();
+  console.log('[gate] Enter unlocked (world + soldier + hulk resolved)');
+
+  // ── Phase 4: remaining fighters stream sequentially in the background.
+  // Enter hides the overlay only; it does not cancel this async loop.
+  for (const f of fighters){
+    if (f.id === 'hulk' || f.loaded) continue;
+    status.textContent = `World entered — loading ${f.name}…`;
+    LoaderUI.set(f.name, 0, 'loading');
+    const streamText = document.getElementById('model-stream-status');
+    if (streamText) streamText.textContent = `Loading ${f.name} in background…`;
+    try {
+      await loadFighterModel(f);
+      console.log(`[phase 4/4] ${f.name} done`);
+    } catch (e){
+      console.error(`[phase 4/4] ${f.name} failed; continuing to next fighter:`, e);
+    }
+    updateRLUI();
+  }
+  const failed = fighters.filter(f => f.loadError).map(f => f.name);
+  status.textContent = failed.length
+    ? `World ready. Model download failed: ${failed.join(', ')}`
+    : '✅ All character models loaded.';
+  const streamText = document.getElementById('model-stream-status');
+  if (streamText) streamText.textContent = failed.length
+    ? `Some models failed: ${failed.join(', ')}`
+    : 'All character models loaded.';
+  updateRLUI();
+}
+
+bootstrap();
+
+/* Safety net: report a slow loader, but never unlock a broken/uninitialized world. */
+setTimeout(() => {
+  const btn = document.getElementById('loader-enter-btn');
+  if (!btn.classList.contains('ready')){
+    console.warn('[gate] loading is taking longer than 3 minutes; inspect the failed URL in console/network panel');
+    status.textContent = 'Loading is taking longer than expected — check the console/network panel.';
+  }
+}, 180000);
+</script>
+</body>
+</html>
