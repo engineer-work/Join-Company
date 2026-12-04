@@ -11,7 +11,7 @@ Which I **created for my (ambition|passion|hobby|career|growth)** . *It for my f
 [💸🤑💰 donate](https://engineer-e.github.io/Nvidia-Learning/donate/donate.html)
 
 1. [MathSci Editor](https://engineer-work.github.io/MathSci-Simulation/)
-2. [Focus Reader](https://engineer-work.github.io/Focus-Reader/)
+2. [Focus Reader](https://engineer-work.github.io/Focus-Reader/),  [❤️ Daily Activity Planner](https://daily-activity-planner.ai.studio/)
 3. [Cornell Note Taking - Web](https://engineer-work.github.io/cornell-notes-pro/) in web mermaid not work.
 4. [Cornell Note Taking - Microsoft Store](https://apps.microsoft.com/store/detail/9PMF15NP0JLS?cid=DevShareMCLPCS) in windows mermaid work.
 5. [Planner App](https://engineer-work.github.io/planner-app/) only for education.
