@@ -13,6 +13,15 @@ Which I **created for my (ambition|passion|hobby|career|growth)** . *It for my f
 7. [Image Library ❤️](https://learnfromimage.ai.studio/)
 8. [Youtube](https://www.youtube.com/@gobalkrishnanv-j2w)
 
+# Python Package
+
+1. <a href="https://pypi.org/project/reaowl/" target="_blank">
+    <img
+        src="https://img.shields.io/badge/reaowl-Python%20Package-blue?style=for-the-badge&logo=python&logoColor=white"
+        alt="reaowl Python Package"
+        height="45"
+    >
+</a>
 
 # Marvel Comic Identity & Intuition For Simulation
 
