@@ -8,7 +8,7 @@ Here are a few clean and powerful rephrasings of your full idea—choose the ton
 | [![Watch the video](https://img.youtube.com/vi/FGmDW9rg4cY/maxresdefault.jpg)](https://youtu.be/FGmDW9rg4cY?si=DlW1yJJbXfFyAjCE) | [![Watch the video](https://img.youtube.com/vi/r7XXr73r0IU/maxresdefault.jpg)](https://youtu.be/r7XXr73r0IU?si=HxbdUMu_rnXc4Izv) | [![Watch the video](https://img.youtube.com/vi/GA49HccnalA/maxresdefault.jpg)](https://youtu.be/GA49HccnalA?si=Ca6zPpUapxygTIY_) | [![Watch the video](https://img.youtube.com/vi/_0KOocjjL8M/maxresdefault.jpg)](https://youtu.be/_0KOocjjL8M?si=QYFZA7la7uyr6TQU) |
 |---|---|---|---|
 | [![Watch the video](https://img.youtube.com/vi/XPDyD3sjvdw/maxresdefault.jpg)](https://youtu.be/XPDyD3sjvdw?si=FlR7XPzQ4MT-yc-4) | [![Watch the video](https://img.youtube.com/vi/qWm3M9mglvg/maxresdefault.jpg)](https://youtu.be/qWm3M9mglvg?si=m-N0_KUDqm1JxfcT) | [![Watch the video](https://img.youtube.com/vi/2k7JtZwb_JM/maxresdefault.jpg)](https://youtu.be/2k7JtZwb_JM?si=VMDADR_7nquoC4e_) | [![Watch the video](https://img.youtube.com/vi/PGqAEkKDx38/maxresdefault.jpg)](https://youtu.be/PGqAEkKDx38?si=9zQ5nN2a6C8VXezv) |
-| | | | |
+| [![Watch the video](https://img.youtube.com/vi/LGcGWxohu0Q/maxresdefault.jpg)](https://youtu.be/LGcGWxohu0Q?si=mNELgsquVjnLqFR0) | [![Watch the video](https://img.youtube.com/vi/7kdx5SkozpI/maxresdefault.jpg)](https://youtu.be/7kdx5SkozpI?si=tlpeXbd7aNp8Pb1L) | [![Watch the video](https://img.youtube.com/vi/8FIKMpCq1ck/maxresdefault.jpg)](https://youtu.be/8FIKMpCq1ck?si=U5O5f9lID5kBNrFy) | [![Watch the video](https://img.youtube.com/vi/4Pg--n7XhTM/maxresdefault.jpg)](https://youtu.be/4Pg--n7XhTM?si=VIpseP5Z3prkwINv) |
 
 
 ---
