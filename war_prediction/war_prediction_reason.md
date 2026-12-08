@@ -53,6 +53,13 @@ Here are several clear, structured rephrasings of your full idea, in different t
 
 ---
 
+# 🕊️✌️ If any war happens, I will never join it. 🚫⚔️ Many leaders themselves are criminals who destroy the lives of countless innocent people. 💔😢 Even if I were a soldier 🪖, an Army Major 🎖️, an Army Colonel ⭐, or a police officer 👮, I would never participate in any war. 🙅‍♂️🛑
+
+# 🌍❤️ Humanity matters more than power. 🤝🕊️ Stop wars, save lives! 🙏🌿☮️
+
+---
+
+
 ### **1. Clear & Balanced Version**
 
 **“What feels like a ‘Third World War’ is not a physical conflict, but a systemic struggle. In parts of the education system, there are concerns about institutions prioritizing profit over genuine learning. Similarly, some workplaces are criticized for toxic cultures, exploitation of employees, and misuse of power, including in gender dynamics. The grading and ranking system often benefits a small elite group—especially those with wealth and connections—while many capable but less privileged individuals continue to struggle. In response, a highly talented individual imagines creating advanced humanoid AI with biological intelligence to expose and challenge those who have harmed his and his partner’s lives for money.”**
