@@ -11,7 +11,7 @@
 | Math Lab | Physics Lab | Chemisty Lab | 
 | --- | --- | --- |
 |[![Watch the video](https://img.youtube.com/vi/rNoeRFC17fQ/maxresdefault.jpg)](https://youtu.be/rNoeRFC17fQ) | [![Watch the video](https://img.youtube.com/vi/YbFgNsM6r44/maxresdefault.jpg)](https://youtu.be/YbFgNsM6r44) | [![Watch the video](https://img.youtube.com/vi/l1hMkDTg2lg/maxresdefault.jpg)](https://youtu.be/l1hMkDTg2lg) |
-| [![Watch the video](https://img.youtube.com/vi/DZxsau1mAYc/maxresdefault.jpg)](https://youtu.be/DZxsau1mAYc?si=KZazvAvZnjfU6Syq) |  [![Watch the video](https://img.youtube.com/vi/n0AqW87o6Ag/maxresdefault.jpg)](https://youtu.be/n0AqW87o6Ag?si=k16X3NdF6guSG4BL)  | |
+| [![Watch the video](https://img.youtube.com/vi/DZxsau1mAYc/maxresdefault.jpg)](https://youtu.be/DZxsau1mAYc?si=KZazvAvZnjfU6Syq) |  [![Watch the video](https://img.youtube.com/vi/n0AqW87o6Ag/maxresdefault.jpg)](https://youtu.be/n0AqW87o6Ag?si=k16X3NdF6guSG4BL)  | [![Watch the video](https://img.youtube.com/vi/Ddk9ci6geSs/maxresdefault.jpg)](https://youtu.be/Ddk9ci6geSs?si=vhAsNAuskdD_sIgO) |
 
 > In the school, college, & work not trained any one for individual growth or company growth. Just give memorize the formula without understand it. try to solve it, without no understand the question need. If office not proper documentation step by step guidance.
  
