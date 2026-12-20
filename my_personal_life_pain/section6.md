@@ -34,6 +34,7 @@ Be the one who breaks the cycle, not continues it.](https://engineer-work.github
 | Successful and influential                                          | Soldiers and ordinary people                        |
 | Not necessarily kind-hearted                                        | Kind-hearted and compassionate                      |
 | May use their power, wealth, talent, or influence for selfish needs | May suffer because of the selfish actions of others |
+| [![Watch the video](https://img.youtube.com/vi/ixvo1YSzuzM/maxresdefault.jpg)](https://youtu.be/ixvo1YSzuzM?si=jV_rJTZy8p_K8NUj) | [![Watch the video](https://img.youtube.com/vi/goa0ETfSAIM/maxresdefault.jpg)](https://youtu.be/goa0ETfSAIM?si=WlYVMNfABpxi-JSS) |
 
 ### **When People Spoil or Destroy Other People’s Lives for Their Own Selfish Needs, Who Is Really the Criminal?**
 
